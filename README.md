@@ -1,6 +1,6 @@
 # bipe-business
 
-The company's Bipe inbox and API, run by the company. Decisions: ADRs 0069, 0078, 0079, 0081 and 0082 in `bipe-chat/bipe` (`docs/adr/`). Plan: `bipe/docs/business-track.md`.
+The company's Bipe inbox and API, run by the company. Decisions: ADRs 0069, 0078, 0079, 0081 and 0082 in `bipe-chat/bipe` (`docs/adr/`). Plan: [Business track](https://docs-bipe.starlings.work/doc/strategy/business-track-brazilian-companies-at-the-center-13-october-2026).
 
 Status (13 October 2026): pilot slice. Not deployed anywhere. MCP endpoint added 30 October 2026 (bipe#437).
 
