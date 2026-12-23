@@ -179,6 +179,8 @@ syn/bin/python -m synapse.app.homeserver -c hs.yaml &
 BIPE_TEST_HS=http://127.0.0.1:8008 pnpm --filter ./packages/bridge test
 ```
 
+CI (`.github/workflows/ci.yml`) runs the build, the tests and this end-to-end test on every pull request. It starts Synapse in a container.
+
 ## Not built yet
 
 - The program marker on messages that `POST /v1/messages` sends. Only MCP sends carry `chat.bipe.assistant` now.
