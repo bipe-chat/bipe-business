@@ -1,0 +1,75 @@
+name: CI
+
+# bipe#260: build and unit tests, and the bridge end to end against a real Synapse.
+# Synapse has the version that production runs (bipe-api test/real/compose.yml).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SYNAPSE_IMAGE: ghcr.io/element-hq/synapse:v1.162.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Open registration and high rate limits, for this throwaway server on loopback only.
+      - name: Start Synapse
+        run: |
+          docker volume create synapse-data
+          docker run --rm -v synapse-data:/data -e SYNAPSE_SERVER_NAME=localhost -e SYNAPSE_REPORT_STATS=no "$SYNAPSE_IMAGE" generate
+          docker run --rm -i -v synapse-data:/data --entrypoint sh "$SYNAPSE_IMAGE" -c 'cat >> /data/homeserver.yaml' <<'YAML'
+
+          enable_registration: true
+          enable_registration_without_verification: true
+          rc_message: { per_second: 1000, burst_count: 1000 }
+          rc_registration: { per_second: 1000, burst_count: 1000 }
+          rc_login:
+            address: { per_second: 1000, burst_count: 1000 }
+            account: { per_second: 1000, burst_count: 1000 }
+            failed_attempts: { per_second: 1000, burst_count: 1000 }
+          rc_joins:
+            local: { per_second: 1000, burst_count: 1000 }
+          rc_invites:
+            per_room: { per_second: 1000, burst_count: 1000 }
+            per_user: { per_second: 1000, burst_count: 1000 }
+          YAML
+          docker run -d --name synapse -v synapse-data:/data -p 127.0.0.1:8008:8008 "$SYNAPSE_IMAGE"
+          curl --retry 60 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:8008/health
+      - name: Bridge end to end
+        run: pnpm --filter ./packages/bridge test
+        env:
+          BIPE_TEST_HS: http://127.0.0.1:8008
+      - name: Synapse log
+        if: failure()
+        run: docker logs --tail 200 synapse
